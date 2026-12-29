@@ -4,6 +4,7 @@ import random
 from pathlib import Path
 
 import numpy as np
+import matplotlib.pyplot as plt
 import torch
 from sklearn.metrics import f1_score
 from torch import nn
@@ -71,6 +72,7 @@ def main():
 
     Path("runs").mkdir(exist_ok=True)
     best_f1, best_train_f1, bad_epochs = 0.0, 0.0, 0
+    train_hist, val_hist = [], []
 
     for epoch in range(1, args.epochs + 1):
         model.train()
@@ -94,6 +96,9 @@ def main():
             f"train F1 {train_f1:.4} val F1 {f1:.4f}"
         )
 
+        train_hist.append(train_f1)
+        val_hist.append(f1)
+
         if f1 > best_f1:
             best_f1, best_train_f1, bad_epochs = f1, train_f1, 0
             torch.save(
@@ -110,6 +115,19 @@ def main():
             bad_epochs += 1
             if bad_epochs >= args.patience:  # early stopping
                 break
+
+    epochs = range(1, len(val_hist) + 1)
+    plt.figure(figsize=(8, 5))
+    plt.plot(epochs, train_hist, marker="o", label="train")
+    plt.plot(epochs, val_hist, marker="o", label="validation")
+    plt.xlabel("Epoch")
+    plt.ylabel("Macro F1")
+    plt.title(f"Learning curve: {args.name}")
+    plt.legend()
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(f"runs/{args.name}_curve.png", dpi=150)
+    plt.close()
 
     log = Path("runs/results.csv")
     is_new = not log.exists()
